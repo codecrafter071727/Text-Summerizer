@@ -1,10 +1,31 @@
-import { useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent, type KeyboardEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { summarizeText, type SummarizeResponse } from './api'
 import { SAMPLE_ARTICLE } from './sample'
 import Seo from './components/Seo'
 
+type NavState = { text?: string; autoRun?: boolean }
+
 type LengthPreset = 'short' | 'medium' | 'long' | 'custom'
+
+const WORDS_MIN = 1
+const WORDS_MAX = 2000
+const KEYWORDS_MIN = 1
+const KEYWORDS_MAX = 50
+
+function validateCount(raw: string, min: number, max: number, label: string): { value: number | null; error: string | null } {
+  if (raw.trim() === '') {
+    return { value: null, error: `Enter a number of ${label}.` }
+  }
+  if (!/^-?\d+$/.test(raw.trim())) {
+    return { value: null, error: `${label[0].toUpperCase()}${label.slice(1)} must be a whole number.` }
+  }
+  const n = Number(raw)
+  if (n < min || n > max) {
+    return { value: null, error: `${label[0].toUpperCase()}${label.slice(1)} must be between ${min} and ${max}.` }
+  }
+  return { value: n, error: null }
+}
 
 function countWords(value: string) {
   const trimmed = value.trim()
@@ -29,9 +50,19 @@ function downloadText(filename: string, content: string) {
 }
 
 export default function Summarizer() {
-  const [text, setText] = useState(SAMPLE_ARTICLE)
-  const [maxWords, setMaxWords] = useState(100)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const incoming = location.state as NavState | null
+
+  const [text, setText] = useState(incoming?.text || SAMPLE_ARTICLE)
+  const [maxWords, setMaxWords] = useState(() =>
+    incoming?.text ? wordsForPreset('medium', countWords(incoming.text)) : 100,
+  )
+  const [maxWordsInput, setMaxWordsInput] = useState(() => String(maxWords))
+  const [wordsError, setWordsError] = useState<string | null>(null)
   const [maxKeywords, setMaxKeywords] = useState(12)
+  const [maxKeywordsInput, setMaxKeywordsInput] = useState('12')
+  const [keywordsError, setKeywordsError] = useState<string | null>(null)
   const [useDiversity, setUseDiversity] = useState(true)
   const [preset, setPreset] = useState<LengthPreset>('medium')
   const [loading, setLoading] = useState(false)
@@ -45,14 +76,30 @@ export default function Summarizer() {
   const wordCount = useMemo(() => countWords(text), [text])
   const charCount = text.length
 
-  function applyPreset(next: Exclude<LengthPreset, 'custom'>) {
-    setPreset(next)
-    setMaxWords(wordsForPreset(next, wordCount || 400))
+  function setWordsValue(n: number) {
+    setMaxWords(n)
+    setMaxWordsInput(String(n))
+    setWordsError(null)
   }
 
-  function onMaxWordsChange(value: number) {
+  function applyPreset(next: Exclude<LengthPreset, 'custom'>) {
+    setPreset(next)
+    setWordsValue(wordsForPreset(next, wordCount || 400))
+  }
+
+  function onMaxWordsInputChange(raw: string) {
     setPreset('custom')
-    setMaxWords(value)
+    setMaxWordsInput(raw)
+    const { value, error } = validateCount(raw, WORDS_MIN, WORDS_MAX, 'words')
+    setWordsError(error)
+    if (value !== null) setMaxWords(value)
+  }
+
+  function onMaxKeywordsInputChange(raw: string) {
+    setMaxKeywordsInput(raw)
+    const { value, error } = validateCount(raw, KEYWORDS_MIN, KEYWORDS_MAX, 'keywords')
+    setKeywordsError(error)
+    if (value !== null) setMaxKeywords(value)
   }
 
   async function readFile(file: File) {
@@ -68,25 +115,31 @@ export default function Summarizer() {
     setCopied(null)
 
     if (preset !== 'custom') {
-      setMaxWords(wordsForPreset(preset, countWords(content) || 400))
+      setWordsValue(wordsForPreset(preset, countWords(content) || 400))
     }
   }
 
-  async function onSubmit(event?: FormEvent) {
+  async function onSubmit(event?: FormEvent, overrideText?: string) {
     event?.preventDefault()
     setError(null)
     setCopied(null)
 
-    if (!text.trim()) {
+    const payloadText = overrideText ?? text
+    if (!payloadText.trim()) {
       setError('Paste some text to summarize.')
+      return
+    }
+
+    if (!overrideText && (wordsError || keywordsError)) {
+      setError('Fix the highlighted fields before summarizing.')
       return
     }
 
     setLoading(true)
     try {
       const data = await summarizeText({
-        text,
-        maxWords,
+        text: payloadText,
+        maxWords: overrideText ? wordsForPreset('medium', countWords(overrideText)) : maxWords,
         maxKeywords,
         useDiversity,
       })
@@ -102,6 +155,15 @@ export default function Summarizer() {
     }
   }
 
+  useEffect(() => {
+    if (incoming?.autoRun && incoming.text) {
+      void onSubmit(undefined, incoming.text)
+      navigate(location.pathname, { replace: true, state: null })
+    }
+    // Only ever run once, right after arriving with text to auto-summarize.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   function onTextKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
       event.preventDefault()
@@ -113,7 +175,7 @@ export default function Summarizer() {
     setText(SAMPLE_ARTICLE)
     setError(null)
     if (preset !== 'custom') {
-      setMaxWords(wordsForPreset(preset, countWords(SAMPLE_ARTICLE)))
+      setWordsValue(wordsForPreset(preset, countWords(SAMPLE_ARTICLE)))
     }
   }
 
@@ -277,26 +339,40 @@ export default function Summarizer() {
           </div>
 
           <div className="toolbar">
-            <label className="control">
+            <label className={`control ${wordsError ? 'has-error' : ''}`}>
               <span>Words</span>
               <input
-                type="number"
-                min={20}
-                max={500}
-                value={maxWords}
-                onChange={(e) => onMaxWordsChange(Number(e.target.value) || 100)}
+                type="text"
+                inputMode="numeric"
+                pattern="-?[0-9]*"
+                value={maxWordsInput}
+                onChange={(e) => onMaxWordsInputChange(e.target.value)}
+                aria-invalid={Boolean(wordsError)}
+                aria-describedby={wordsError ? 'words-error' : undefined}
               />
+              {wordsError && (
+                <span className="field-error" id="words-error" role="alert">
+                  {wordsError}
+                </span>
+              )}
             </label>
 
-            <label className="control">
+            <label className={`control ${keywordsError ? 'has-error' : ''}`}>
               <span>Keywords</span>
               <input
-                type="number"
-                min={3}
-                max={30}
-                value={maxKeywords}
-                onChange={(e) => setMaxKeywords(Number(e.target.value) || 12)}
+                type="text"
+                inputMode="numeric"
+                pattern="-?[0-9]*"
+                value={maxKeywordsInput}
+                onChange={(e) => onMaxKeywordsInputChange(e.target.value)}
+                aria-invalid={Boolean(keywordsError)}
+                aria-describedby={keywordsError ? 'keywords-error' : undefined}
               />
+              {keywordsError && (
+                <span className="field-error" id="keywords-error" role="alert">
+                  {keywordsError}
+                </span>
+              )}
             </label>
 
             <label className="switch">
@@ -308,7 +384,7 @@ export default function Summarizer() {
               <span>Diverse sentences</span>
             </label>
 
-            <button type="submit" className="cta" disabled={loading}>
+            <button type="submit" className="cta" disabled={loading || Boolean(wordsError) || Boolean(keywordsError)}>
               {loading ? (
                 <>
                   <span className="spinner" aria-hidden />

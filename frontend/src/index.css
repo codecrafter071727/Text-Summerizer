@@ -1,26 +1,31 @@
 :root {
-  --ink: #00040a;
-  --ink-soft: #04101c;
-  --muted: #1a314d;
-  --line: #b9c8de;
-  --line-strong: #8ea3c2;
-  --surface: #ffffff;
-  --surface-soft: #ebf0f9;
-  --canvas-top: #c5d4ef;
-  --canvas-mid: #dfe7f6;
-  --canvas-bottom: #aebbdb;
-  --accent: #062044;
-  --accent-hover: #03152f;
-  --accent-bright: #1e5bb8;
-  --accent-glow: rgba(30, 91, 184, 0.28);
-  --accent-soft: #d2e1f7;
-  --danger: #9f1d1d;
-  --focus: rgba(6, 32, 68, 0.3);
-  --radius: 16px;
-  --radius-sm: 10px;
+  /* Dark, warm, elegant palette. */
+  --abyss: #050505;
+  --void: #0b0b0b;
+  --void-soft: #141414;
+  --ink: #f6f3ee;
+  --ink-soft: rgba(246, 243, 238, 0.76);
+  --muted: rgba(246, 243, 238, 0.56);
+  --line: rgba(255, 255, 255, 0.12);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --surface: #141414;
+  --surface-soft: #1a1a1a;
+  --glass: rgba(255, 255, 255, 0.055);
+  --glass-strong: rgba(255, 255, 255, 0.09);
+  --canvas: #f1efe9;
+  --accent: #ff7a33;
+  --accent-hover: #ff8f54;
+  --accent-bright: #ffab6b;
+  --accent-glow: rgba(251, 88, 0, 0.32);
+  --accent-soft: rgba(255, 122, 51, 0.14);
+  --danger: #ff6b5e;
+  --focus: rgba(255, 171, 107, 0.35);
+  --radius: 20px;
+  --radius-sm: 12px;
+  --radius-hero: clamp(24px, 5vw, 56px);
   --font-display: "Instrument Serif", Georgia, serif;
-  --font-body: "Sora", "Segoe UI", sans-serif;
-  --shadow: 0 1px 0 rgba(1, 6, 15, 0.06), 0 24px 48px rgba(1, 6, 15, 0.14);
+  --font-body: "Geist", "Sora", "Segoe UI", sans-serif;
+  --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 
 * {
@@ -37,12 +42,7 @@ body {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-body);
-  background:
-    radial-gradient(1000px 580px at -5% -5%, #8fb0e8 0%, transparent 52%),
-    radial-gradient(900px 520px at 105% 0%, #6f93d4 0%, transparent 48%),
-    radial-gradient(700px 420px at 50% 110%, #9db6e0 0%, transparent 55%),
-    linear-gradient(180deg, var(--canvas-top) 0%, var(--canvas-mid) 45%, var(--canvas-bottom) 100%);
-  background-attachment: fixed;
+  background: var(--abyss);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -58,6 +58,6 @@ button {
 }
 
 ::selection {
-  background: #b7cff3;
+  background: var(--accent-soft);
   color: var(--ink);
 }
