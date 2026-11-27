@@ -1,0 +1,37 @@
+# fly.toml app configuration file generated for textsummarizer-app on 2026-11-28T01:05:07+05:30
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'textsummarizer-app'
+primary_region = 'iad'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[processes]
+  # Single worker: each uvicorn worker loads its own copy of the ~90MB
+  # embedding model; two workers loading concurrently right after a cold
+  # start spike memory well past steady-state and risk an in-container OOM
+  # kill on this VM's 2GB. One worker is plenty for this traffic level.
+  app = 'uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1'
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+  [[http_service.checks]]
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '30s'
+    method = 'GET'
+    path = '/api/health'
+
+[[vm]]
+  memory = '2gb'
+  cpu_kind = 'shared'
+  cpus = 1

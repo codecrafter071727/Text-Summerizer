@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: textsummarizer
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
+    healthCheckPath: /api/health
+    envVars:
+      # Render's free web service has 512MB RAM. Loading the sentence-embedding
+      # model (torch + sentence-transformers) is lazily imported only when this
+      # is true, so turning it off here keeps the process lightweight (plain
+      # TF-IDF/TextRank, no embeddings) and comfortably within that limit. The
+      # engine already degrades gracefully when embeddings are unavailable, so
+      # this is the same code path, just chosen deliberately here.
+      - key: TS_USE_SEMANTIC_SIMILARITY
+        value: "false"
+      - key: TS_ENABLE_DOCS
+        value: "true"
+      - key: TS_LOG_LEVEL
+        value: "INFO"

@@ -11,15 +11,13 @@ node_modules/
 frontend/dist/
 
 # Env files
-.env
-.env.*
 !.env.example
 
 # Editors / OS
-.vscode/
 .idea/
 .DS_Store
 
 # Logs
 log*.txt
 *.log
+config.bat
